@@ -1,0 +1,11 @@
+[package]
+name = "ml-classical"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ml-core = { path = "../ml-core" }
+
+[dev-dependencies]
+ml-backend = { path = "../ml-backend" }
