@@ -3,7 +3,6 @@ edition = "2024"
 license = "MIT"
 version = "0.1.0"
 authors = ["Ricky <ziwei_wu2004@163.com>"]
-rust-version = "1.100.0"
 
 [workspace]
 resolver = "3"

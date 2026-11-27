@@ -1,3 +1,6 @@
+//! 线性回归案例
+//! cargo run -p ml-classical --example linear_regression
+
 use std::error::Error;
 use std::fs;
 use std::path::Path;

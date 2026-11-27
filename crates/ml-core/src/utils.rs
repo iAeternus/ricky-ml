@@ -3,7 +3,7 @@ use crate::{MlError, Result, Scalar};
 /// 校验标量数组
 pub fn validate_scalar_slice<T: Scalar>(arr: &[T]) -> Result<()> {
     if arr.iter().any(|s| !s.is_finite()) {
-        return Err(MlError::InvalidInput("scalar slice must be finite".into()));
+        return Err(MlError::Numerical("scalar slice must be finite".into()));
     }
     Ok(())
 }

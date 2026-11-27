@@ -155,7 +155,7 @@ mod tests {
         // 6. 非有限输入
         assert!(matches!(
             model.predict_one(&[f64::NAN, 1.0]),
-            Err(MlError::InvalidInput(_))
+            Err(MlError::Numerical(_))
         ));
 
         // 7. 目标数量不匹配
@@ -167,7 +167,7 @@ mod tests {
         // 8. 非有限目标值
         assert!(matches!(
             model.fit(&x, &[3.0, f64::NAN, -1.0, 1.0, 3.0], &backend),
-            Err(MlError::InvalidInput(_))
+            Err(MlError::Numerical(_))
         ));
 
         // 9. 拟合失败不影响原模型

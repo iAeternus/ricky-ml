@@ -308,13 +308,13 @@ mod tests {
     #[test]
     fn test_new_rejects_nan() {
         let result = Matrix::new(1, 2, vec![1.0_f64, f64::NAN]);
-        assert!(matches!(result, Err(MlError::InvalidInput(_))));
+        assert!(matches!(result, Err(MlError::Numerical(_))));
     }
 
     #[test]
     fn test_new_rejects_infinity() {
         let result = Matrix::new(1, 2, vec![1.0_f64, f64::INFINITY]);
-        assert!(matches!(result, Err(MlError::InvalidInput(_))));
+        assert!(matches!(result, Err(MlError::Numerical(_))));
     }
 
     #[test]
