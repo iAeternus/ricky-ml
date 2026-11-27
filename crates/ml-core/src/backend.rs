@@ -1,4 +1,4 @@
-use crate::{Matrix, RealFieldScalar, Result, Scalar};
+use crate::{Matrix, RealFieldScalar, Result};
 
 /// 计算设备
 #[derive(Debug, Clone, PartialEq, Eq)]
