@@ -16,13 +16,13 @@ struct Params {
 
 impl LinearRegression {
     /// 拟合模型
-    pub fn fit<B: LinearAlgebraBackend>(
-        &mut self,
-        x: &Matrix<f64>,
-        y: &[f64],
-        backend: &B,
-    ) -> Result<()> {
-        Self::validate_input(x, y)?;
+    pub fn fit<B>(&mut self, x: &Matrix<f64>, y: &[f64], backend: &B) -> Result<()>
+    where
+        B: LinearAlgebraBackend<f64>,
+    {
+        x.validate_non_empty()?;
+        utils::validate_dim_match(x.rows(), "num_samples", y.len(), "num_targets")?;
+        utils::validate_scalar_slice(y)?;
 
         let (n, p) = x.shape();
         let cols = p
@@ -45,13 +45,6 @@ impl LinearRegression {
             bias: sol[0],
         });
 
-        Ok(())
-    }
-
-    fn validate_input(x: &Matrix<f64>, y: &[f64]) -> Result<()> {
-        x.validate_non_empty()?;
-        utils::validate_dim_match(x.rows(), "num_samples", y.len(), "num_targets")?;
-        utils::validate_scalar_slice(y)?;
         Ok(())
     }
 

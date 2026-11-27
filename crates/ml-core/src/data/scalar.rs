@@ -1,22 +1,37 @@
-use std::fmt::Debug;
+use std::{
+    fmt::Debug,
+    ops::{Add, Div, Mul, Neg, Sub},
+};
 
-mod sealed {
-    pub trait Sealed {}
-}
-
-/// 标量
-pub trait Scalar: sealed::Sealed + Clone + Copy + Debug {
+/// 数学标量
+pub trait Scalar: Debug + Clone + Copy + PartialEq {
+    /// 加法单位元
     fn zero() -> Self;
+
+    /// 乘法单位元
     fn one() -> Self;
 
-    /// 整数永远视为 finite；浮点需要检查 NaN/±Inf
+    /// 检查数值是否有限
     fn is_finite(&self) -> bool;
+}
+
+/// 实数域标量
+///
+/// 用于需要实数域运算和有序比较的算法
+pub trait RealFieldScalar:
+    Scalar
+    + PartialOrd
+    + Add<Output = Self>
+    + Sub<Output = Self>
+    + Mul<Output = Self>
+    + Div<Output = Self>
+    + Neg<Output = Self>
+{
 }
 
 /// 整数
 macro_rules! impl_scalar_int {
     ($($t:ty),* $(,)?) => {$(
-        impl sealed::Sealed for $t {}
         impl Scalar for $t {
             fn zero() -> Self { 0 }
             fn one() -> Self { 1 }
@@ -29,7 +44,6 @@ macro_rules! impl_scalar_int {
 /// 浮点数
 macro_rules! impl_scalar_float {
     ($($t:ty),* $(,)?) => {$(
-        impl sealed::Sealed for $t {}
         impl Scalar for $t {
             fn zero() -> Self { 0.0 }
             fn one() -> Self { 1.0 }
@@ -45,6 +59,9 @@ impl_scalar_int!(
     i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize
 );
 impl_scalar_float!(f32, f64);
+
+impl RealFieldScalar for f32 {}
+impl RealFieldScalar for f64 {}
 
 #[cfg(test)]
 mod tests {

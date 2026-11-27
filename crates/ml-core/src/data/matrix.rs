@@ -118,12 +118,11 @@ impl<T: Scalar> Matrix<T> {
 
     pub fn validate_non_empty(&self) -> Result<()> {
         if self.rows == 0 || self.cols == 0 {
-            Err(MlError::InvalidInput(
+            return Err(MlError::InvalidInput(
                 "matrix must have at least one row and one column".into(),
-            ))
-        } else {
-            Ok(())
+            ));
         }
+        Ok(())
     }
 
     pub fn iter(&self) -> Iter<'_, T> {
