@@ -22,7 +22,7 @@ impl LinearRegression {
     {
         x.validate_non_empty()?;
         utils::validate_dim_match(x.rows(), "num_samples", y.len(), "num_targets")?;
-        utils::validate_scalar_slice(y)?;
+        utils::validate_slice_finite(y)?;
 
         let (n, p) = x.shape();
         let cols = p
@@ -71,7 +71,7 @@ impl LinearRegression {
 
     fn predict_row(p: &Params, x: &[f64]) -> Result<f64> {
         utils::validate_dim_match(x.len(), "num_targets", p.coef.len(), "num_features")?;
-        utils::validate_scalar_slice(x)?;
+        utils::validate_slice_finite(x)?;
 
         let y_hat = p.bias + x.iter().zip(&p.coef).map(|(xi, wi)| xi * wi).sum::<f64>();
         if !y_hat.is_finite() {

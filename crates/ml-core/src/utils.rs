@@ -1,9 +1,17 @@
 use crate::{MlError, Result, Scalar};
 
 /// 校验标量数组
-pub fn validate_scalar_slice<T: Scalar>(arr: &[T]) -> Result<()> {
+pub fn validate_slice_finite<T: Scalar>(arr: &[T]) -> Result<()> {
     if arr.iter().any(|s| !s.is_finite()) {
         return Err(MlError::Numerical("scalar slice must be finite".into()));
+    }
+    Ok(())
+}
+
+/// 校验标量数值有限
+pub fn validate_finite<T: Scalar>(value: T, name: &str) -> Result<()> {
+    if !value.is_finite() {
+        return Err(MlError::Numerical(format!("{} is non-finite", name)));
     }
     Ok(())
 }

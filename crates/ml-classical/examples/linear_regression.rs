@@ -44,7 +44,7 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<f64>), Box<d
             .into());
         }
 
-        utils::validate_scalar_slice(&values)?;
+        utils::validate_slice_finite(&values)?;
 
         features.push(values[0]);
         features.push(values[1]);

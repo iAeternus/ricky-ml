@@ -62,7 +62,7 @@ impl PolynomialFeatures {
                 out[(i, j)] = value;
             }
         }
-        utils::validate_scalar_slice(out.as_slice())?;
+        utils::validate_slice_finite(out.as_slice())?;
         Ok(out)
     }
 
@@ -131,7 +131,7 @@ mod tests {
     use ml_backend::CpuBackend;
     use ml_core::{Matrix, MlError, Predictor, Result};
 
-    fn assert_close(actual: f64, expected: f64) {
+    fn assert_approx(actual: f64, expected: f64) {
         const TOL: f64 = 1e-8;
         assert!(
             (actual - expected).abs() < TOL,
@@ -191,7 +191,7 @@ mod tests {
         let expected = [3.0, 2.0, 9.0, 6.0, 4.0];
         let actual = transformed.row(0)?;
         for (a, e) in actual.iter().zip(expected.iter()) {
-            assert_close(*a, *e);
+            assert_approx(*a, *e);
         }
 
         Ok(())
@@ -259,13 +259,13 @@ mod tests {
         let predictions = model.predict(&x)?;
         assert_eq!(predictions.len(), y.len());
         for (actual, predicted) in y.iter().zip(&predictions) {
-            assert_close(*predicted, *actual);
+            assert_approx(*predicted, *actual);
         }
 
         // 单样本预测
         // y = 1 + 2*3 + 3*3² = 34
         let prediction = model.predict_one(&[3.0])?;
-        assert_close(prediction, 34.0);
+        assert_approx(prediction, 34.0);
 
         // 训练集 MSE
         let mse = y
@@ -319,8 +319,8 @@ mod tests {
         // 失败后旧模型仍然可以正常预测
         let prediction_after = model.predict_one(&[3.0])?;
 
-        assert_close(prediction_before, 34.0);
-        assert_close(prediction_after, prediction_before);
+        assert_approx(prediction_before, 34.0);
+        assert_approx(prediction_after, prediction_before);
 
         Ok(())
     }

@@ -64,6 +64,6 @@ where
         .solve(&b, cutoff)
         .map_err(|e| MlError::Backend(format!("SVD least-squares solve failed: {e}")))?;
     let result: Vec<T> = solution.iter().copied().collect();
-    utils::validate_scalar_slice(&result)?;
+    utils::validate_slice_finite(&result)?;
     Ok(result)
 }

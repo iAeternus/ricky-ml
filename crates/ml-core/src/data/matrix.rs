@@ -26,7 +26,7 @@ impl<T: Scalar> Matrix<T> {
                 data.len()
             )));
         }
-        utils::validate_scalar_slice(&data)?;
+        utils::validate_slice_finite(&data)?;
         Ok(Self::new_unchecked(rows, cols, data))
     }
 
