@@ -2,6 +2,9 @@
     "cSpell.words": [
         "coef",
         "hypot",
+        "logit",
+        "logits",
+        "maxent",
         "proba",
         "probs",
         "softplus"
