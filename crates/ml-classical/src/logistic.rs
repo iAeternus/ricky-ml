@@ -27,9 +27,7 @@ impl LogisticConfig {
             || !self.tolerance.is_finite()
             || self.tolerance < 0.0
         {
-            return Err(MlError::InvalidInput(
-                "invalid logistic training configuration".into(),
-            ));
+            return Err(MlError::InvalidInput("invalid logistic training configuration".into()));
         }
         Ok(())
     }
@@ -37,12 +35,7 @@ impl LogisticConfig {
 
 impl Default for LogisticConfig {
     fn default() -> Self {
-        Self {
-            epochs: 1000,
-            learning_rate: 0.1,
-            l2: 0.0,
-            tolerance: 1e-8,
-        }
+        Self { epochs: 1000, learning_rate: 0.1, l2: 0.0, tolerance: 1e-8 }
     }
 }
 
@@ -67,19 +60,12 @@ impl LogisticRegression {
     ///
     /// # Errors
     /// 输入维度不匹配、数据非法、参数更新溢出或数值计算异常时返回错误
-    pub fn fit(
-        &mut self,
-        x: &Matrix<f64>,
-        y: &[f64],
-        config: LogisticConfig,
-    ) -> Result<TrainingReport> {
+    pub fn fit(&mut self, x: &Matrix<f64>, y: &[f64], config: LogisticConfig) -> Result<TrainingReport> {
         x.validate_non_empty()?;
         utils::validate_dim_match(x.rows(), "num_samples", y.len(), "num_targets")?;
         utils::validate_slice_finite(x.as_slice())?;
         if y.iter().any(|&value| !(0.0..=1.0).contains(&value)) {
-            return Err(MlError::InvalidInput(
-                "logistic targets must be in [0,1]".into(),
-            ));
+            return Err(MlError::InvalidInput("logistic targets must be in [0,1]".into()));
         }
         config.validate()?;
 
@@ -118,23 +104,23 @@ impl LogisticRegression {
             bias = next_bias;
         }
 
-        // 检查最后一次参数更新后的梯度
+        // 用最终权重重算损失与梯度，保证 losses.last() 对应返回参数
+        let (final_loss, final_grad_w, final_grad_b) = loss_and_gradients(x, y, &weights, bias, config.l2)?;
         if !converged {
-            let (_, final_grad_w, final_grad_b) =
-                loss_and_gradients(x, y, &weights, bias, config.l2)?;
             let final_grad_norm = gradient_norm(&final_grad_w, final_grad_b)?;
             converged = final_grad_norm <= config.tolerance;
+        }
+        if let Some(last) = losses.last_mut() {
+            *last = final_loss;
+        } else {
+            losses.push(final_loss);
         }
 
         self.weights = weights;
         self.bias = bias;
         self.fitted = true;
 
-        Ok(TrainingReport {
-            epochs: losses.len(),
-            losses,
-            converged,
-        })
+        Ok(TrainingReport { epochs: losses.len(), losses, converged })
     }
 
     /// 预测单个样本属于正类别的概率
@@ -151,12 +137,7 @@ impl LogisticRegression {
         if !self.fitted {
             return Err(MlError::NotFitted);
         }
-        utils::validate_dim_match(
-            x.len(),
-            "input_features",
-            self.weights.len(),
-            "num_features",
-        )?;
+        utils::validate_dim_match(x.len(), "input_features", self.weights.len(), "num_features")?;
         utils::validate_slice_finite(x)?;
 
         self.predict_proba_one_unchecked(x)
@@ -164,12 +145,7 @@ impl LogisticRegression {
 
     fn predict_proba_one_unchecked(&self, x: &[f64]) -> Result<f64> {
         // 计算线性输出
-        let z = x
-            .iter()
-            .zip(&self.weights)
-            .map(|(&feature, &weight)| feature * weight)
-            .sum::<f64>()
-            + self.bias;
+        let z = x.iter().zip(&self.weights).map(|(&feature, &weight)| feature * weight).sum::<f64>() + self.bias;
         utils::validate_finite(z, "logistic prediction")?;
 
         // 转换为正类别概率
@@ -193,17 +169,10 @@ impl LogisticRegression {
         if !self.fitted {
             return Err(MlError::NotFitted);
         }
-        utils::validate_dim_match(
-            x.cols(),
-            "input_features",
-            self.weights.len(),
-            "num_features",
-        )?;
+        utils::validate_dim_match(x.cols(), "input_features", self.weights.len(), "num_features")?;
         utils::validate_slice_finite(x.as_slice())?;
 
-        (0..x.rows())
-            .map(|i| self.predict_proba_one_unchecked(x.row(i)?))
-            .collect()
+        (0..x.rows()).map(|i| self.predict_proba_one_unchecked(x.row(i)?)).collect()
     }
 
     /// 根据指定阈值将预测概率转换为二分类标签
@@ -224,21 +193,17 @@ impl LogisticRegression {
             return Err(MlError::InvalidInput("threshold must be in [0,1]".into()));
         }
 
-        Ok(self
-            .predict_proba(x)?
-            .into_iter()
-            .map(|p| usize::from(p >= threshold))
-            .collect())
+        Ok(self.predict_proba(x)?.into_iter().map(|p| usize::from(p >= threshold)).collect())
     }
 
-    /// 权重系数
-    pub fn coefficients(&self) -> &[f64] {
-        &self.weights
+    /// 权重系数，未拟合时返回 `None`
+    pub fn coefficients(&self) -> Option<&[f64]> {
+        if self.fitted { Some(&self.weights) } else { None }
     }
 
-    /// 偏置
-    pub fn intercept(&self) -> f64 {
-        self.bias
+    /// 偏置，未拟合时返回 `None`
+    pub fn intercept(&self) -> Option<f64> {
+        if self.fitted { Some(self.bias) } else { None }
     }
 
     /// 是否成功拟合
@@ -253,6 +218,10 @@ impl Predictor<f64> for LogisticRegression {
     fn predict(&self, x: &Matrix<f64>) -> Result<Self::Output> {
         self.predict_labels(x, 0.5)
     }
+
+    fn is_fitted(&self) -> bool {
+        self.fitted
+    }
 }
 
 /// 计算平均二元交叉熵损失及其梯度
@@ -264,13 +233,7 @@ impl Predictor<f64> for LogisticRegression {
 /// grad_b = sum(p - y) / n
 ///
 /// 不对偏置进行正则化
-fn loss_and_gradients(
-    x: &Matrix<f64>,
-    y: &[f64],
-    weights: &[f64],
-    bias: f64,
-    l2: f64,
-) -> Result<(f64, Vec<f64>, f64)> {
+fn loss_and_gradients(x: &Matrix<f64>, y: &[f64], weights: &[f64], bias: f64, l2: f64) -> Result<(f64, Vec<f64>, f64)> {
     let n = x.rows() as f64;
     let inv_n = 1.0 / n;
 
@@ -278,35 +241,21 @@ fn loss_and_gradients(
     let mut grad_w = vec![0.0; x.cols()];
     let mut grad_b = 0.0;
 
-    // 累积平均损失和梯度
-    for i in 0..x.rows() {
-        let row = x.row(i)?;
+    // 累积平均损失和梯度；中间量信任输入，仅在最终结果上校验
+    for (row, target) in x.row_iter().zip(y.iter().copied()) {
+        let z = row.iter().zip(weights).map(|(&feature, &weight)| feature * weight).sum::<f64>() + bias;
+        debug_assert!(z.is_finite());
 
-        // 计算线性输出
-        let z = row
-            .iter()
-            .zip(weights)
-            .map(|(&feature, &weight)| feature * weight)
-            .sum::<f64>()
-            + bias;
-
-        utils::validate_finite(z, "logistic linear prediction")?;
-
-        let probability = sigmoid(z); // 计算正类别概率
-        let sample_loss = softplus(z) - y[i] * z; // 计算数值稳定的二元交叉熵
-        utils::validate_finite(probability, "logistic probability")?;
-        utils::validate_finite(sample_loss, "sample loss")?;
+        let probability = sigmoid(z);
+        let sample_loss = softplus(z) - target * z;
+        debug_assert!(sample_loss.is_finite());
 
         loss += sample_loss * inv_n;
 
-        // 损失对线性输出的梯度
-        let error = probability - y[i];
+        let error = probability - target;
         let scaled_error = error * inv_n;
-
-        // 累积偏置梯度
         grad_b += scaled_error;
 
-        // 累积权重梯度
         for (j, &feature) in row.iter().enumerate() {
             grad_w[j] += scaled_error * feature;
         }
@@ -314,14 +263,9 @@ fn loss_and_gradients(
 
     // L2 正则化
     if l2 > 0.0 {
-        let squared_norm = weights.iter().map(|w| w * w).sum::<f64>();
-        let penalty = 0.5 * l2 * squared_norm;
-        utils::validate_finite(squared_norm, "logistic L2 regularization")?;
-        utils::validate_finite(penalty, "logistic L2 regularization")?;
-
+        let penalty = 0.5 * l2 * weights.iter().map(|w| w * w).sum::<f64>();
         loss += penalty;
 
-        // 将正则化梯度加到权重梯度中
         for (gradient, &weight) in grad_w.iter_mut().zip(weights) {
             *gradient += l2 * weight;
         }
@@ -338,9 +282,7 @@ fn loss_and_gradients(
 ///
 /// 使用 hypot 降低平方运算引起的中间溢出风险
 fn gradient_norm(grad_w: &[f64], grad_b: f64) -> Result<f64> {
-    let norm = grad_w
-        .iter()
-        .fold(grad_b.abs(), |acc, &gradient| acc.hypot(gradient));
+    let norm = grad_w.iter().fold(grad_b.abs(), |acc, &gradient| acc.hypot(gradient));
     utils::validate_finite(norm, "logistic gradient norm")?;
     Ok(norm)
 }
@@ -352,7 +294,7 @@ mod tests {
 
     // 构造一维线性可分数据集
     fn separable_dataset() -> Result<(Matrix<f64>, Vec<f64>)> {
-        let x = Matrix::from_rows(&[&vec![-2.0], &vec![-1.0], &vec![1.0], &vec![2.0]])?;
+        let x = Matrix::from_rows(&[&[-2.0], &[-1.0], &[1.0], &[2.0]])?;
         let y = vec![0.0, 0.0, 1.0, 1.0];
         Ok((x, y))
     }
@@ -362,16 +304,7 @@ mod tests {
         let (x, y) = separable_dataset()?;
         let mut model = LogisticRegression::default();
 
-        let report = model.fit(
-            &x,
-            &y,
-            LogisticConfig {
-                epochs: 2000,
-                learning_rate: 0.2,
-                l2: 0.01,
-                tolerance: 1e-8,
-            },
-        )?;
+        let report = model.fit(&x, &y, LogisticConfig { epochs: 2000, learning_rate: 0.2, l2: 0.01, tolerance: 1e-8 })?;
 
         assert!(model.is_fitted());
         assert!(!report.losses.is_empty());
@@ -415,14 +348,8 @@ mod tests {
     fn test_predict_before_fit() -> Result<()> {
         let model = LogisticRegression::default();
         assert!(!model.is_fitted());
-        assert!(matches!(
-            model.predict_proba_one(&[1.0]),
-            Err(MlError::NotFitted)
-        ));
-        assert!(matches!(
-            model.predict_proba(&Matrix::new(1, 1, vec![1.0])?),
-            Err(MlError::NotFitted)
-        ));
+        assert!(matches!(model.predict_proba_one(&[1.0]), Err(MlError::NotFitted)));
+        assert!(matches!(model.predict_proba(&Matrix::new(1, 1, vec![1.0])?), Err(MlError::NotFitted)));
 
         Ok(())
     }
@@ -434,10 +361,7 @@ mod tests {
         let y = vec![0.0, 1.0];
         let mut model = LogisticRegression::default();
 
-        assert!(matches!(
-            model.fit(&x, &y, LogisticConfig::default()),
-            Err(MlError::Numerical(_))
-        ));
+        assert!(matches!(model.fit(&x, &y, LogisticConfig::default()), Err(MlError::Numerical(_))));
 
         Ok(())
     }
@@ -448,10 +372,7 @@ mod tests {
         let y = vec![0.0, 1.5];
         let mut model = LogisticRegression::default();
 
-        assert!(matches!(
-            model.fit(&x, &y, LogisticConfig::default()),
-            Err(MlError::InvalidInput(_))
-        ));
+        assert!(matches!(model.fit(&x, &y, LogisticConfig::default()), Err(MlError::InvalidInput(_))));
 
         Ok(())
     }
@@ -462,10 +383,7 @@ mod tests {
         let y = vec![0.0];
         let mut model = LogisticRegression::default();
 
-        assert!(matches!(
-            model.fit(&x, &y, LogisticConfig::default()),
-            Err(MlError::Shape(_))
-        ));
+        assert!(matches!(model.fit(&x, &y, LogisticConfig::default()), Err(MlError::Shape(_))));
 
         Ok(())
     }
@@ -477,14 +395,8 @@ mod tests {
 
         model.fit(&x, &y, LogisticConfig::default())?;
 
-        assert!(matches!(
-            model.predict_labels(&x, f64::NAN),
-            Err(MlError::InvalidInput(_))
-        ));
-        assert!(matches!(
-            model.predict_labels(&x, 1.5),
-            Err(MlError::InvalidInput(_))
-        ));
+        assert!(matches!(model.predict_labels(&x, f64::NAN), Err(MlError::InvalidInput(_))));
+        assert!(matches!(model.predict_labels(&x, 1.5), Err(MlError::InvalidInput(_))));
 
         Ok(())
     }
@@ -496,10 +408,7 @@ mod tests {
 
         model.fit(&x, &y, LogisticConfig::default())?;
 
-        assert!(matches!(
-            model.predict_proba_one(&[f64::NAN]),
-            Err(MlError::Numerical(_))
-        ));
+        assert!(matches!(model.predict_proba_one(&[f64::NAN]), Err(MlError::Numerical(_))));
 
         Ok(())
     }
@@ -512,10 +421,7 @@ mod tests {
 
         let predictions_before = model.predict_proba(&x)?;
         let invalid_y = vec![0.0, 1.5, 0.0, 1.0];
-        assert!(matches!(
-            model.fit(&x, &invalid_y, LogisticConfig::default()),
-            Err(MlError::InvalidInput(_))
-        ));
+        assert!(matches!(model.fit(&x, &invalid_y, LogisticConfig::default()), Err(MlError::InvalidInput(_))));
 
         let predictions_after = model.predict_proba(&x)?;
         assert_eq!(predictions_before, predictions_after);

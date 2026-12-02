@@ -1,0 +1,24 @@
+# CloudShell Rust formatting profile
+# Goal: wider lines and fewer unnecessary line breaks while keeping standard Rust style.
+
+# Maximum line width. 120–140 is a practical range for wide desktop displays.
+max_width = 140
+
+# Allow calls, struct literals, arrays, chains and short control-flow expressions
+# to use the full line width instead of Rustfmt's conservative default ratios.
+use_small_heuristics = "Max"
+
+# Pack as many function parameters on each line as possible when a signature
+# exceeds max_width, rather than forcing one parameter per line.
+fn_params_layout = "Compressed"
+
+# Indentation and line endings.
+hard_tabs = false
+tab_spaces = 4
+newline_style = "Auto"
+
+# Keep normal Rust formatting conventions.
+reorder_imports = true
+reorder_modules = true
+use_field_init_shorthand = true
+use_try_shorthand = true

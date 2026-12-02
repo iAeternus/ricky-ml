@@ -2,6 +2,9 @@ use ml_core::{LinearAlgebraBackend, Matrix, MlError, Predictor, Result, utils};
 
 use crate::LinearRegression;
 
+/// 多项式特征数量上限，防止组合爆炸
+const MAX_POLYNOMIAL_FEATURES: usize = 10_000;
+
 #[derive(Debug, Clone)]
 pub struct PolynomialFeatures {
     degree: usize,
@@ -12,15 +15,9 @@ pub struct PolynomialFeatures {
 impl PolynomialFeatures {
     pub fn new(degree: usize) -> Result<Self> {
         if degree == 0 {
-            return Err(MlError::InvalidInput(
-                "polynomial degree must be >= 1".into(),
-            ));
+            return Err(MlError::InvalidInput("polynomial degree must be >= 1".into()));
         }
-        Ok(Self {
-            degree,
-            n_features: None,
-            exponents: Vec::new(),
-        })
+        Ok(Self { degree, n_features: None, exponents: Vec::new() })
     }
 
     pub fn fit(&mut self, x: &Matrix<f64>) -> Result<()> {
@@ -36,7 +33,31 @@ impl PolynomialFeatures {
             }
         }
 
+        /// 组合数 C(n, k)
+        fn binom(n: u128, k: u128) -> u128 {
+            if k > n {
+                return 0;
+            }
+            let k = k.min(n - k);
+            let mut result = 1u128;
+            for i in 0..k {
+                result = result * (n - i) / (i + 1);
+            }
+            result
+        }
+
         x.validate_non_empty()?;
+
+        // 特征总数 q = C(p + d, d) - 1，超过上限时拒绝，避免组合爆炸。
+        // 校验放在修改状态之前，确保失败不改变已拟合的模型。
+        let n_features = x.cols();
+        let total = binom((n_features + self.degree) as u128, self.degree as u128) - 1;
+        if total > MAX_POLYNOMIAL_FEATURES as u128 {
+            return Err(MlError::InvalidInput(format!(
+                "polynomial expansion would produce {total} features, exceeding limit {MAX_POLYNOMIAL_FEATURES}"
+            )));
+        }
+
         self.exponents.clear();
 
         for total_degree in 1..=self.degree {
@@ -54,10 +75,11 @@ impl PolynomialFeatures {
         utils::validate_dim_match(x.cols(), "input n_features", n_features, "n_features")?;
         let mut out = Matrix::zeros(x.rows(), self.exponents.len());
         for i in 0..x.rows() {
-            for (j, powers) in self.exponents.iter().enumerate() {
+            let powers = self.row_powers(x.row(i)?);
+            for (j, exponents) in self.exponents.iter().enumerate() {
                 let mut value = 1.0;
                 for k in 0..n_features {
-                    value *= x[(i, k)].powi(powers[k] as i32);
+                    value *= powers[k][exponents[k] as usize];
                 }
                 out[(i, j)] = value;
             }
@@ -66,9 +88,56 @@ impl PolynomialFeatures {
         Ok(out)
     }
 
+    /// 变换单行特征，避免构造临时矩阵
+    pub fn transform_row(&self, x: &[f64]) -> Result<Vec<f64>> {
+        let n_features = self.n_features.ok_or(MlError::NotFitted)?;
+        utils::validate_dim_match(x.len(), "input n_features", n_features, "n_features")?;
+        let powers = self.row_powers(x);
+        let mut out = Vec::with_capacity(self.exponents.len());
+        for exponents in &self.exponents {
+            let mut value = 1.0;
+            for k in 0..n_features {
+                value *= powers[k][exponents[k] as usize];
+            }
+            out.push(value);
+        }
+        utils::validate_slice_finite(&out)?;
+        Ok(out)
+    }
+
+    /// 预计算一行各特征的 0..=degree 次幂
+    fn row_powers(&self, row: &[f64]) -> Vec<Vec<f64>> {
+        let mut powers = Vec::with_capacity(row.len());
+        for &feature in row {
+            let mut values = Vec::with_capacity(self.degree + 1);
+            let mut value = 1.0;
+            for _ in 0..=self.degree {
+                values.push(value);
+                value *= feature;
+            }
+            powers.push(values);
+        }
+        powers
+    }
+
     pub fn fit_transform(&mut self, x: &Matrix<f64>) -> Result<Matrix<f64>> {
         self.fit(x)?;
         self.transform(x)
+    }
+
+    /// 多项式次数
+    pub fn degree(&self) -> usize {
+        self.degree
+    }
+
+    /// 拟合时的输入特征数，未拟合时返回 `None`
+    pub fn n_features(&self) -> Option<usize> {
+        self.n_features
+    }
+
+    /// 指数向量表
+    pub fn exponents(&self) -> &[Vec<u32>] {
+        &self.exponents
     }
 
     pub fn output_features(&self) -> usize {
@@ -84,10 +153,7 @@ pub struct PolynomialRegression {
 
 impl PolynomialRegression {
     pub fn new(degree: usize) -> Result<Self> {
-        Ok(Self {
-            features: PolynomialFeatures::new(degree)?,
-            linear: LinearRegression::default(),
-        })
+        Ok(Self { features: PolynomialFeatures::new(degree)?, linear: LinearRegression::default() })
     }
 
     pub fn fit<B>(&mut self, x: &Matrix<f64>, y: &[f64], backend: &B) -> Result<()>
@@ -110,9 +176,33 @@ impl PolynomialRegression {
     }
 
     pub fn predict_one(&self, x: &[f64]) -> Result<f64> {
-        let matrix = ml_core::Matrix::new(1, x.len(), x.to_vec())?;
-        let mapped = self.features.transform(&matrix)?;
-        self.linear.predict_one(mapped.row(0)?)
+        let mapped = self.features.transform_row(x)?;
+        self.linear.predict_one(&mapped)
+    }
+
+    /// 多项式次数
+    pub fn degree(&self) -> usize {
+        self.features.degree()
+    }
+
+    /// 线性回归系数，未拟合时返回 `None`
+    pub fn coefficients(&self) -> Option<&[f64]> {
+        self.linear.coefficients()
+    }
+
+    /// 线性回归截距，未拟合时返回 `None`
+    pub fn intercept(&self) -> Option<f64> {
+        self.linear.intercept()
+    }
+
+    /// 是否已完成拟合
+    pub fn is_fitted(&self) -> bool {
+        self.linear.is_fitted()
+    }
+
+    /// 展开后的特征数量
+    pub fn output_features(&self) -> usize {
+        self.features.output_features()
     }
 }
 
@@ -122,6 +212,10 @@ impl Predictor<f64> for PolynomialRegression {
     fn predict(&self, x: &Matrix<f64>) -> Result<Self::Output> {
         let mapped = self.features.transform(x)?;
         self.linear.predict(&mapped)
+    }
+
+    fn is_fitted(&self) -> bool {
+        self.linear.is_fitted()
     }
 }
 
@@ -133,10 +227,7 @@ mod tests {
 
     fn assert_approx(actual: f64, expected: f64) {
         const TOL: f64 = 1e-8;
-        assert!(
-            (actual - expected).abs() < TOL,
-            "expected {expected}, got {actual}, tolerance = {TOL}"
-        );
+        assert!((actual - expected).abs() < TOL, "expected {expected}, got {actual}, tolerance = {TOL}");
     }
 
     /// 一维二次函数：
@@ -149,10 +240,7 @@ mod tests {
 
     #[test]
     fn test_new_rejects_zero_degree() {
-        assert!(matches!(
-            PolynomialFeatures::new(0),
-            Err(MlError::InvalidInput(_))
-        ));
+        assert!(matches!(PolynomialFeatures::new(0), Err(MlError::InvalidInput(_))));
     }
 
     #[test]
@@ -217,10 +305,7 @@ mod tests {
 
         features.fit(&train_x)?;
 
-        assert!(matches!(
-            features.transform(&test_x),
-            Err(MlError::Shape(_))
-        ));
+        assert!(matches!(features.transform(&test_x), Err(MlError::Shape(_))));
         Ok(())
     }
 
@@ -268,12 +353,7 @@ mod tests {
         assert_approx(prediction, 34.0);
 
         // 训练集 MSE
-        let mse = y
-            .iter()
-            .zip(&predictions)
-            .map(|(actual, predicted)| (actual - predicted).powi(2))
-            .sum::<f64>()
-            / y.len() as f64;
+        let mse = y.iter().zip(&predictions).map(|(actual, predicted)| (actual - predicted).powi(2)).sum::<f64>() / y.len() as f64;
         assert!(mse < 1e-12);
 
         Ok(())
@@ -287,10 +367,7 @@ mod tests {
 
         model.fit(&x, &y, &backend)?;
 
-        assert!(matches!(
-            model.predict_one(&[1.0, 2.0]),
-            Err(MlError::Shape(_))
-        ));
+        assert!(matches!(model.predict_one(&[1.0, 2.0]), Err(MlError::Shape(_))));
         let bad_x = Matrix::new(1, 2, vec![1.0, 2.0])?;
         assert!(matches!(model.predict(&bad_x), Err(MlError::Shape(_))));
 
@@ -311,10 +388,7 @@ mod tests {
         let invalid_x = Matrix::new(5, 2, vec![1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0, 6.0])?;
         let invalid_y = vec![1.0, 2.0, 3.0];
 
-        assert!(matches!(
-            model.fit(&invalid_x, &invalid_y, &backend),
-            Err(MlError::Shape(_))
-        ));
+        assert!(matches!(model.fit(&invalid_x, &invalid_y, &backend), Err(MlError::Shape(_))));
 
         // 失败后旧模型仍然可以正常预测
         let prediction_after = model.predict_one(&[3.0])?;
@@ -322,6 +396,17 @@ mod tests {
         assert_approx(prediction_before, 34.0);
         assert_approx(prediction_after, prediction_before);
 
+        Ok(())
+    }
+
+    #[test]
+    fn test_fit_rejects_excessive_features() -> Result<()> {
+        // 12 个特征、6 次多项式会产生 C(18, 6) - 1 = 18563 个特征，超过上限
+        let x = Matrix::new(1, 12, vec![1.0; 12])?;
+        let mut features = PolynomialFeatures::new(6)?;
+        assert!(matches!(features.fit(&x), Err(MlError::InvalidInput(_))));
+        // 失败后仍处于未拟合状态
+        assert!(matches!(features.transform(&x), Err(MlError::NotFitted)));
         Ok(())
     }
 }

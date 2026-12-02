@@ -3,6 +3,9 @@ use ml_core::{Matrix, MlError, Predictor, Result, utils};
 /// 分类特征允许的浮点表示误差
 const CATEGORY_TOLERANCE: f64 = 1e-9;
 
+/// `CategoricalNb` 的全称别名
+pub type CategoricalNB = CategoricalNb;
+
 /// 离散分类朴素贝叶斯
 #[derive(Debug, Clone)]
 pub struct CategoricalNb {
@@ -31,31 +34,17 @@ impl CategoricalNb {
     }
 
     /// 创建带有类别先验平滑的模型
-    pub fn with_prior_smoothing(
-        categories_per_feature: Vec<usize>,
-        n_classes: usize,
-        alpha: f64,
-        class_prior_alpha: f64,
-    ) -> Result<Self> {
-        if categories_per_feature.is_empty()
-            || categories_per_feature.iter().any(|&k| k == 0)
-            || n_classes < 2
-        {
-            return Err(MlError::InvalidInput(
-                "need positive category counts and at least two classes".into(),
-            ));
+    pub fn with_prior_smoothing(categories_per_feature: Vec<usize>, n_classes: usize, alpha: f64, class_prior_alpha: f64) -> Result<Self> {
+        if categories_per_feature.is_empty() || categories_per_feature.contains(&0) || n_classes < 2 {
+            return Err(MlError::InvalidInput("need positive category counts and at least two classes".into()));
         }
 
         if !alpha.is_finite() || alpha <= 0.0 {
-            return Err(MlError::InvalidInput(
-                "alpha must be finite and positive".into(),
-            ));
+            return Err(MlError::InvalidInput("alpha must be finite and positive".into()));
         }
 
         if !class_prior_alpha.is_finite() || class_prior_alpha < 0.0 {
-            return Err(MlError::InvalidInput(
-                "class_prior_alpha must be finite and non-negative".into(),
-            ));
+            return Err(MlError::InvalidInput("class_prior_alpha must be finite and non-negative".into()));
         }
 
         Ok(Self {
@@ -76,12 +65,7 @@ impl CategoricalNb {
         let n_features = x.cols();
 
         utils::validate_dim_match(n_samples, "input n_samples", y.len(), "target n_samples")?;
-        utils::validate_dim_match(
-            n_features,
-            "input n_features",
-            self.categories_per_feature.len(),
-            "n_features",
-        )?;
+        utils::validate_dim_match(n_features, "input n_features", self.categories_per_feature.len(), "n_features")?;
 
         if y.iter().any(|&c| c >= self.n_classes) {
             return Err(MlError::InvalidInput("class ID out of range".into()));
@@ -90,11 +74,7 @@ impl CategoricalNb {
         // 统计每个类别的样本数量
         let mut class_count = vec![0usize; self.n_classes];
         // 条件频数 [feature][class][category]
-        let mut counts: Vec<Vec<Vec<usize>>> = self
-            .categories_per_feature
-            .iter()
-            .map(|&k| vec![vec![0usize; k]; self.n_classes])
-            .collect();
+        let mut counts: Vec<Vec<Vec<usize>>> = self.categories_per_feature.iter().map(|&k| vec![vec![0usize; k]; self.n_classes]).collect();
         for i in 0..n_samples {
             let class_id = y[i];
             class_count[class_id] += 1;
@@ -115,11 +95,7 @@ impl CategoricalNb {
         for c in 0..self.n_classes {
             let numerator = class_count[c] as f64 + self.class_prior_alpha;
             utils::validate_finite(numerator, "class prior numerator")?;
-            class_log_prior[c] = if numerator == 0.0 {
-                f64::NEG_INFINITY
-            } else {
-                numerator.ln() - log_prior_denominator
-            };
+            class_log_prior[c] = if numerator == 0.0 { f64::NEG_INFINITY } else { numerator.ln() - log_prior_denominator };
         }
 
         // 计算条件概率的对数值
@@ -131,18 +107,14 @@ impl CategoricalNb {
                 // 分母为该类别在当前特征上的总计数加平滑项
                 let denominator = class_count[c] as f64 + self.alpha * n_categories as f64;
                 if !denominator.is_finite() || denominator <= 0.0 {
-                    return Err(MlError::Numerical(
-                        "invalid conditional probability denominator".into(),
-                    ));
+                    return Err(MlError::Numerical("invalid conditional probability denominator".into()));
                 }
                 let log_denominator = denominator.ln();
                 let mut category_probs = Vec::with_capacity(n_categories);
-                for k in 0..n_categories {
-                    let numerator = counts[j][c][k] as f64 + self.alpha;
+                for &count in &counts[j][c] {
+                    let numerator = count as f64 + self.alpha;
                     if !numerator.is_finite() || numerator <= 0.0 {
-                        return Err(MlError::Numerical(
-                            "invalid conditional probability numerator".into(),
-                        ));
+                        return Err(MlError::Numerical("invalid conditional probability numerator".into()));
                     }
                     category_probs.push(numerator.ln() - log_denominator);
                 }
@@ -163,13 +135,8 @@ impl CategoricalNb {
         utils::validate_finite(value, &format!("feature {}", feature))?;
 
         let rounded = value.round();
-        if (value - rounded).abs() > CATEGORY_TOLERANCE
-            || rounded < 0.0
-            || rounded >= n_categories as f64
-        {
-            return Err(MlError::InvalidInput(format!(
-                "feature {feature} value {value} is not a valid category"
-            )));
+        if (value - rounded).abs() > CATEGORY_TOLERANCE || rounded < 0.0 || rounded >= n_categories as f64 {
+            return Err(MlError::InvalidInput(format!("feature {feature} value {value} is not a valid category")));
         }
         Ok(rounded as usize)
     }
@@ -177,14 +144,24 @@ impl CategoricalNb {
     /// 预测单个样本的类别对数后验概率
     pub fn predict_log_proba_one(&self, x: &[f64]) -> Result<Vec<f64>> {
         self.ensure_fitted()?;
+        self.predict_log_proba_one_unchecked(x)
+    }
 
+    /// 单样本对数后验，调用者需保证特征维度匹配
+    fn predict_log_proba_one_unchecked(&self, x: &[f64]) -> Result<Vec<f64>> {
         let encoded = self.encode_sample(x)?;
-        let scores = self.log_joint_scores(&encoded);
+        let mut scores = vec![0.0; self.n_classes];
+        self.log_joint_scores_into(&encoded, &mut scores);
+
         if scores.iter().any(|v| v.is_nan() || *v == f64::INFINITY) {
             return Err(MlError::Numerical("invalid class posterior score".into()));
         }
 
         let normalizer = Self::log_sum_exp(&scores);
+        // 所有类别联合对数概率均为 -inf 时无法归一化
+        if normalizer == f64::NEG_INFINITY {
+            return Err(MlError::Numerical("all class posterior scores are -inf".into()));
+        }
         utils::validate_finite(normalizer, "class posterior probabilities")?;
 
         Ok(scores.iter().map(|score| score - normalizer).collect())
@@ -192,11 +169,12 @@ impl CategoricalNb {
 
     /// 预测单个样本的类别后验概率
     pub fn predict_proba_one(&self, x: &[f64]) -> Result<Vec<f64>> {
-        Ok(self
-            .predict_log_proba_one(x)?
-            .into_iter()
-            .map(f64::exp)
-            .collect())
+        Ok(self.predict_log_proba_one(x)?.into_iter().map(f64::exp).collect())
+    }
+
+    /// 单样本后验概率，调用者需保证特征维度匹配
+    fn predict_proba_one_unchecked(&self, x: &[f64]) -> Result<Vec<f64>> {
+        Ok(self.predict_log_proba_one_unchecked(x)?.into_iter().map(f64::exp).collect())
     }
 
     /// 预测单个样本的类别
@@ -204,14 +182,15 @@ impl CategoricalNb {
         self.ensure_fitted()?;
 
         let encoded = self.encode_sample(x)?;
-        let scores = self.log_joint_scores(&encoded);
+        let mut scores = vec![0.0; self.n_classes];
+        self.log_joint_scores_into(&encoded, &mut scores);
         utils::validate_slice_finite(&scores)?;
 
         let mut best_class = 0;
         let mut best_score = scores[0];
-        for c in 1..self.n_classes {
-            if scores[c] > best_score {
-                best_score = scores[c];
+        for (c, &score) in scores.iter().enumerate().skip(1) {
+            if score > best_score {
+                best_score = score;
                 best_class = c;
             }
         }
@@ -222,31 +201,17 @@ impl CategoricalNb {
     /// 批量预测类别对数后验概率
     pub fn predict_log_proba(&self, x: &Matrix<f64>) -> Result<Vec<Vec<f64>>> {
         self.ensure_fitted()?;
-        utils::validate_dim_match(
-            x.cols(),
-            "input n_features",
-            self.categories_per_feature.len(),
-            "n_features",
-        )?;
+        utils::validate_dim_match(x.cols(), "input n_features", self.categories_per_feature.len(), "n_features")?;
 
-        (0..x.rows())
-            .map(|i| self.predict_log_proba_one(x.row(i)?))
-            .collect()
+        (0..x.rows()).map(|i| self.predict_log_proba_one_unchecked(x.row(i)?)).collect()
     }
 
     /// 批量预测类别后验概率
     pub fn predict_proba(&self, x: &Matrix<f64>) -> Result<Vec<Vec<f64>>> {
         self.ensure_fitted()?;
-        utils::validate_dim_match(
-            x.cols(),
-            "input n_features",
-            self.categories_per_feature.len(),
-            "n_features",
-        )?;
+        utils::validate_dim_match(x.cols(), "input n_features", self.categories_per_feature.len(), "n_features")?;
 
-        (0..x.rows())
-            .map(|i| self.predict_proba_one(x.row(i)?))
-            .collect()
+        (0..x.rows()).map(|i| self.predict_proba_one_unchecked(x.row(i)?)).collect()
     }
 
     /// 检查模型是否已经完成训练
@@ -259,42 +224,29 @@ impl CategoricalNb {
 
     /// 检查并编码一条样本
     fn encode_sample(&self, x: &[f64]) -> Result<Vec<usize>> {
-        utils::validate_dim_match(
-            x.len(),
-            "input n_features",
-            self.categories_per_feature.len(),
-            "n_features",
-        )?;
-        x.iter()
-            .enumerate()
-            .map(|(j, &value)| Self::encode_category(value, j, self.categories_per_feature[j]))
-            .collect()
+        utils::validate_dim_match(x.len(), "input n_features", self.categories_per_feature.len(), "n_features")?;
+        x.iter().enumerate().map(|(j, &value)| Self::encode_category(value, j, self.categories_per_feature[j])).collect()
     }
 
-    /// 计算一条样本在各类别下的对数联合概率
-    fn log_joint_scores(&self, encoded: &[usize]) -> Vec<f64> {
-        let mut scores = self.class_log_prior.clone();
+    /// 计算一条样本在各类别下的对数联合概率，写入 `out`
+    fn log_joint_scores_into(&self, encoded: &[usize], out: &mut [f64]) {
         for c in 0..self.n_classes {
+            let mut score = self.class_log_prior[c];
             for (j, &category) in encoded.iter().enumerate() {
-                scores[c] += self.feature_log_prob[j][c][category];
+                score += self.feature_log_prob[j][c][category];
             }
+            out[c] = score;
         }
-        scores
     }
 
     /// 计算 Log-Sum-Exp，通过减去最大值避免指数运算溢出
     fn log_sum_exp(values: &[f64]) -> f64 {
         let max_value = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        if max_value == f64::NEG_INFINITY || max_value == f64::INFINITY {
+        if max_value.is_infinite() {
             return max_value;
         }
 
-        max_value
-            + values
-                .iter()
-                .map(|value| (value - max_value).exp())
-                .sum::<f64>()
-                .ln()
+        max_value + values.iter().map(|value| (value - max_value).exp()).sum::<f64>().ln()
     }
 
     /// 返回类别数量
@@ -318,17 +270,13 @@ impl Predictor<f64> for CategoricalNb {
 
     fn predict(&self, x: &Matrix<f64>) -> Result<Self::Output> {
         self.ensure_fitted()?;
-        utils::validate_dim_match(
-            x.cols(),
-            "input n_features",
-            self.categories_per_feature.len(),
-            "n_features",
-        )?;
+        utils::validate_dim_match(x.cols(), "input n_features", self.categories_per_feature.len(), "n_features")?;
 
-        (0..x.rows())
-            .into_iter()
-            .map(|i| self.predict_one(x.row(i)?))
-            .collect()
+        (0..x.rows()).into_iter().map(|i| self.predict_one(x.row(i)?)).collect()
+    }
+
+    fn is_fitted(&self) -> bool {
+        self.fitted
     }
 }
 
@@ -338,8 +286,7 @@ mod tests {
     use ml_core::Matrix;
 
     fn toy_dataset() -> (Matrix<f64>, Vec<usize>) {
-        let x = Matrix::from_rows(&[&vec![0., 0.], &vec![0., 1.], &vec![2., 2.], &vec![2., 1.]])
-            .unwrap();
+        let x = Matrix::from_rows(&[&[0., 0.], &[0., 1.], &[2., 2.], &[2., 1.]]).unwrap();
         let y = vec![0, 0, 1, 1];
         (x, y)
     }
@@ -354,11 +301,7 @@ mod tests {
         // 查询类别 1 在训练集中没有出现过
         let probabilities = nb.predict_proba_one(&[1.0, 2.0]).unwrap();
         assert_eq!(probabilities.len(), 2);
-        assert!(
-            probabilities
-                .iter()
-                .all(|p| { p.is_finite() && *p >= 0.0 && *p <= 1.0 })
-        );
+        assert!(probabilities.iter().all(|p| { p.is_finite() && *p >= 0.0 && *p <= 1.0 }));
         assert!((probabilities.iter().sum::<f64>() - 1.0).abs() < 1e-12);
     }
 
@@ -369,12 +312,9 @@ mod tests {
 
         nb.fit(&x, &y).unwrap();
 
-        for j in 0..nb.n_features() {
-            for c in 0..nb.n_classes() {
-                let sum = nb.feature_log_prob[j][c]
-                    .iter()
-                    .map(|log_p| log_p.exp())
-                    .sum::<f64>();
+        for by_feature in &nb.feature_log_prob {
+            for category_probs in by_feature {
+                let sum: f64 = category_probs.iter().map(|log_p| log_p.exp()).sum();
                 assert!((sum - 1.0).abs() < 1e-12);
             }
         }
@@ -394,7 +334,7 @@ mod tests {
 
     #[test]
     fn class_prior_smoothing_is_independent() {
-        let x = Matrix::from_rows(&[&vec![0.], &vec![0.], &vec![1.]]).unwrap();
+        let x = Matrix::from_rows(&[&[0.], &[0.], &[1.]]).unwrap();
         let y = vec![0, 0, 0];
         let mut nb = CategoricalNb::with_prior_smoothing(vec![2], 2, 1.0, 1.0).unwrap();
 
@@ -407,7 +347,7 @@ mod tests {
 
     #[test]
     fn absent_class_has_zero_prior_without_prior_smoothing() {
-        let x = Matrix::from_rows(&[&vec![0.], &vec![0.]]).unwrap();
+        let x = Matrix::from_rows(&[&[0.], &[0.]]).unwrap();
         let y = vec![0, 0];
         let mut nb = CategoricalNb::new(vec![2], 2, 1.0).unwrap();
 
@@ -421,11 +361,11 @@ mod tests {
     #[test]
     fn invalid_categories_are_rejected() {
         let mut nb = CategoricalNb::new(vec![3], 2, 1.0).unwrap();
-        let invalid_x = Matrix::from_rows(&[&vec![0.5], &vec![1.0]]).unwrap();
+        let invalid_x = Matrix::from_rows(&[&[0.5], &[1.0]]).unwrap();
 
         assert!(nb.fit(&invalid_x, &[0, 1]).is_err());
 
-        let valid_x = Matrix::from_rows(&[&vec![0.], &vec![1.]]).unwrap();
+        let valid_x = Matrix::from_rows(&[&[0.], &[1.]]).unwrap();
 
         nb.fit(&valid_x, &[0, 1]).unwrap();
 
@@ -458,8 +398,8 @@ mod tests {
         nb.fit(&x, &y).unwrap();
 
         let batch = nb.predict(&x).unwrap();
-        for i in 0..x.rows() {
-            assert_eq!(batch[i], nb.predict_one(x.row(i).unwrap()).unwrap(),);
+        for (i, predicted) in batch.iter().enumerate() {
+            assert_eq!(*predicted, nb.predict_one(x.row(i).unwrap()).unwrap());
         }
     }
 

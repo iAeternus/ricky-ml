@@ -6,12 +6,12 @@ mod train;
 mod traits;
 pub mod utils;
 
-pub use activation::{sigmoid, softplus};
+pub use activation::{relu, relu_prime, sigmoid, sigmoid_prime, softmax, softplus, softplus_prime, tanh};
 pub use backend::{Backend, Device, LinearAlgebraBackend};
 pub use data::{
-    Dataset, DatasetIntoIter, DatasetIter, DatasetIterMut, Matrix, MatrixRows, MatrixRowsMut,
+    Column, Dataset, DatasetBatches, DatasetIntoIter, DatasetIter, DatasetIterMut, Matrix, MatrixCols, MatrixRows, MatrixRowsMut,
     RealFieldScalar, Scalar,
 };
 pub use error::{MlError, Result};
-pub use traits::Predictor;
 pub use train::TrainingReport;
+pub use traits::Predictor;

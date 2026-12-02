@@ -29,19 +29,11 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<f64>), Box<d
             continue;
         }
 
-        let values: Vec<f64> = line
-            .split(',')
-            .map(|value| value.trim().parse::<f64>())
-            .collect::<Result<_, _>>()?;
+        let values: Vec<f64> = line.split(',').map(|value| value.trim().parse::<f64>()).collect::<Result<_, _>>()?;
 
         // 两个特征和一个目标值
         if values.len() != 3 {
-            return Err(format!(
-                "invalid CSV row at line {}: expected 3 columns, got {}",
-                line_index + 1,
-                values.len(),
-            )
-            .into());
+            return Err(format!("invalid CSV row at line {}: expected 3 columns, got {}", line_index + 1, values.len(),).into());
         }
 
         utils::validate_slice_finite(&values)?;
@@ -64,8 +56,7 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<f64>), Box<d
 
 fn main() -> Result<(), Box<dyn Error>> {
     // 1. 读取数据集
-    let dataset_path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/data/linear_regression.csv");
+    let dataset_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/data/linear_regression.csv");
 
     let (x, y) = load_dataset(&dataset_path)?;
     println!("Dataset loaded successfully.");
@@ -94,23 +85,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let predictions = model.predict(&x)?;
 
     // 7. 计算训练集均方误差
-    let mse = y
-        .iter()
-        .zip(&predictions)
-        .map(|(actual, predicted)| (actual - predicted).powi(2))
-        .sum::<f64>()
-        / y.len() as f64;
+    let mse = y.iter().zip(&predictions).map(|(actual, predicted)| (actual - predicted).powi(2)).sum::<f64>() / y.len() as f64;
     println!("\nTraining MSE: {:.10}", mse);
 
     // 8. 展示预测结果
     println!("\nPredictions:");
     for (i, (actual, predicted)) in y.iter().zip(&predictions).enumerate() {
-        println!(
-            "Sample {}: actual = {:.4}, predicted = {:.4}",
-            i + 1,
-            actual,
-            predicted,
-        );
+        println!("Sample {}: actual = {:.4}, predicted = {:.4}", i + 1, actual, predicted,);
     }
 
     Ok(())

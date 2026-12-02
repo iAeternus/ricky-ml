@@ -26,18 +26,10 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<f64>), Box<d
             continue;
         }
 
-        let values: Vec<f64> = line
-            .split(',')
-            .map(|value| value.trim().parse::<f64>())
-            .collect::<std::result::Result<_, _>>()?;
+        let values: Vec<f64> = line.split(',').map(|value| value.trim().parse::<f64>()).collect::<std::result::Result<_, _>>()?;
 
         if values.len() != 3 {
-            return Err(format!(
-                "invalid CSV row at line {}: expected 3 columns, got {}",
-                line_index + 1,
-                values.len(),
-            )
-            .into());
+            return Err(format!("invalid CSV row at line {}: expected 3 columns, got {}", line_index + 1, values.len(),).into());
         }
 
         utils::validate_slice_finite(&values)?;
@@ -64,8 +56,7 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<f64>), Box<d
 
 fn main() -> Result<(), Box<dyn Error>> {
     // 1. 加载数据集
-    let dataset_path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/data/binary_classification.csv");
+    let dataset_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/data/binary_classification.csv");
     let (x, y) = load_dataset(&dataset_path)?;
     println!("Dataset loaded successfully.");
     println!("Samples: {}", x.rows());
@@ -75,29 +66,22 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut model = LogisticRegression::default();
 
     // 3. 配置训练参数
-    let config = LogisticConfig {
-        epochs: 5000,
-        learning_rate: 0.1,
-        l2: 0.01,
-        tolerance: 1e-4,
-    };
+    let config = LogisticConfig { epochs: 5000, learning_rate: 0.1, l2: 0.01, tolerance: 1e-4 };
 
     // 4. 训练模型
     let report = model.fit(&x, &y, config)?;
     println!("\nTraining completed.");
     println!("Epochs: {}", report.epochs);
     println!("Converged: {}", report.converged);
-    let final_loss = report
-        .losses
-        .last()
-        .copied()
-        .expect("training must record at least one loss");
+    let final_loss = report.losses.last().copied().expect("training must record at least one loss");
     println!("Final loss: {:.8}", final_loss);
 
     // 5. 输出模型参数
+    let intercept = model.intercept().expect("model should be fitted");
+    let coefficients = model.coefficients().expect("model should be fitted");
     println!("\nModel parameters:");
-    println!("Intercept: {:.6}", model.intercept());
-    for (i, weight) in model.coefficients().iter().enumerate() {
+    println!("Intercept: {:.6}", intercept);
+    for (i, weight) in coefficients.iter().enumerate() {
         println!("Coefficient x{}: {:.6}", i + 1, weight);
     }
 
@@ -119,18 +103,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // 9. 输出预测结果
     println!("\nPredictions:");
-    println!(
-        "{:<8} {:<10} {:<14} {:<10}",
-        "Sample", "Actual", "P(y=1)", "Predicted",
-    );
+    println!("{:<8} {:<10} {:<14} {:<10}", "Sample", "Actual", "P(y=1)", "Predicted",);
     for i in 0..y.len() {
-        println!(
-            "{:<8} {:<10.0} {:<14.6} {:<10}",
-            i + 1,
-            y[i],
-            probabilities[i],
-            predictions[i],
-        );
+        println!("{:<8} {:<10.0} {:<14.6} {:<10}", i + 1, y[i], probabilities[i], predictions[i],);
     }
 
     // 10. 测试新样本

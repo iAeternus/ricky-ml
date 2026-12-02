@@ -36,28 +36,15 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<usize>), Box
 
         let values: Vec<&str> = line.split(',').map(str::trim).collect();
         if values.len() != 5 {
-            return Err(format!(
-                "invalid CSV row at line {}: expected 5 columns, got {}",
-                line_index + 1,
-                values.len(),
-            )
-            .into());
+            return Err(format!("invalid CSV row at line {}: expected 5 columns, got {}", line_index + 1, values.len(),).into());
         }
 
-        let row: Vec<f64> = values[..4]
-            .iter()
-            .map(|value| value.parse::<f64>())
-            .collect::<std::result::Result<_, _>>()?;
+        let row: Vec<f64> = values[..4].iter().map(|value| value.parse::<f64>()).collect::<std::result::Result<_, _>>()?;
         utils::validate_slice_finite(&row)?;
 
         let label = values[4].parse::<usize>()?;
         if label >= 2 {
-            return Err(format!(
-                "invalid class label at line {}: expected 0 or 1, got {}",
-                line_index + 1,
-                label,
-            )
-            .into());
+            return Err(format!("invalid class label at line {}: expected 0 or 1, got {}", line_index + 1, label,).into());
         }
 
         features.extend(row);
@@ -83,8 +70,7 @@ fn class_name(class_id: usize) -> &'static str {
 
 fn main() -> Result<(), Box<dyn Error>> {
     // 1. 读取数据集
-    let dataset_path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/data/categorical_nb.csv");
+    let dataset_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/data/categorical_nb.csv");
 
     let (x, y) = load_dataset(&dataset_path)?;
     println!("Dataset loaded successfully.");
@@ -110,24 +96,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let probabilities = model.predict_proba(&x)?;
 
     // 6. 计算训练集分类准确率
-    let correct = y
-        .iter()
-        .zip(&predictions)
-        .filter(|(actual, predicted)| actual == predicted)
-        .count();
+    let correct = y.iter().zip(&predictions).filter(|(actual, predicted)| actual == predicted).count();
     let accuracy = correct as f64 / y.len() as f64;
-    println!(
-        "Training accuracy: {:.2}% ({}/{})",
-        accuracy * 100.0,
-        correct,
-        y.len()
-    );
+    println!("Training accuracy: {:.2}% ({}/{})", accuracy * 100.0, correct, y.len());
 
     // 7. 输出训练样本预测结果
     println!("\nPredictions:");
-    for (i, ((actual, predicted), probability)) in
-        y.iter().zip(&predictions).zip(&probabilities).enumerate()
-    {
+    for (i, ((actual, predicted), probability)) in y.iter().zip(&predictions).zip(&probabilities).enumerate() {
         println!(
             "Sample {}: actual = {}, predicted = {}, P(No) = {:.4}, P(Yes) = {:.4}",
             i + 1,

@@ -17,17 +17,9 @@ pub fn validate_finite<T: Scalar>(value: T, name: &str) -> Result<()> {
 }
 
 /// 校验维度匹配
-pub fn validate_dim_match(
-    dim1: usize,
-    dim1_name: &str,
-    dim2: usize,
-    dim2_name: &str,
-) -> Result<()> {
+pub fn validate_dim_match(dim1: usize, dim1_name: &str, dim2: usize, dim2_name: &str) -> Result<()> {
     if dim1 != dim2 {
-        return Err(MlError::Shape(format!(
-            "{} and {} mismatch",
-            dim1_name, dim2_name
-        )));
+        return Err(MlError::Shape(format!("{} and {} mismatch", dim1_name, dim2_name)));
     }
     Ok(())
 }
