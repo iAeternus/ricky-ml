@@ -39,7 +39,10 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<usize>), Box
             return Err(format!("invalid CSV row at line {}: expected 5 columns, got {}", line_index + 1, values.len(),).into());
         }
 
-        let row: Vec<f64> = values[..4].iter().map(|value| value.parse::<f64>()).collect::<std::result::Result<_, _>>()?;
+        let row: Vec<f64> = values[..4]
+            .iter()
+            .map(|value| value.parse::<f64>())
+            .collect::<std::result::Result<_, _>>()?;
         utils::validate_slice_finite(&row)?;
 
         let label = values[4].parse::<usize>()?;
@@ -96,7 +99,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let probabilities = model.predict_proba(&x)?;
 
     // 6. 计算训练集分类准确率
-    let correct = y.iter().zip(&predictions).filter(|(actual, predicted)| actual == predicted).count();
+    let correct = y
+        .iter()
+        .zip(&predictions)
+        .filter(|(actual, predicted)| actual == predicted)
+        .count();
     let accuracy = correct as f64 / y.len() as f64;
     println!("Training accuracy: {:.2}% ({}/{})", accuracy * 100.0, correct, y.len());
 

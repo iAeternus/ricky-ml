@@ -322,7 +322,11 @@ impl<'a, T: Scalar> Iterator for DatasetBatches<'a, T> {
         let end = (self.front + self.batch_size).min(self.n);
         let indices: Vec<usize> = (self.front..end).collect();
         self.front = end;
-        let x = self.dataset.x.select_rows(&indices).expect("batch indices are always in bounds");
+        let x = self
+            .dataset
+            .x
+            .select_rows(&indices)
+            .expect("batch indices are always in bounds");
         let y = indices.iter().map(|&k| self.dataset.y[k]).collect();
         Some(Dataset::new_unchecked(x, y))
     }

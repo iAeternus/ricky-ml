@@ -29,7 +29,10 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<f64>), Box<d
             continue;
         }
 
-        let values: Vec<f64> = line.split(',').map(|value| value.trim().parse::<f64>()).collect::<Result<_, _>>()?;
+        let values: Vec<f64> = line
+            .split(',')
+            .map(|value| value.trim().parse::<f64>())
+            .collect::<Result<_, _>>()?;
 
         // 两个特征和一个目标值
         if values.len() != 3 {
@@ -85,7 +88,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let predictions = model.predict(&x)?;
 
     // 7. 计算训练集均方误差
-    let mse = y.iter().zip(&predictions).map(|(actual, predicted)| (actual - predicted).powi(2)).sum::<f64>() / y.len() as f64;
+    let mse = y
+        .iter()
+        .zip(&predictions)
+        .map(|(actual, predicted)| (actual - predicted).powi(2))
+        .sum::<f64>()
+        / y.len() as f64;
     println!("\nTraining MSE: {:.10}", mse);
 
     // 8. 展示预测结果

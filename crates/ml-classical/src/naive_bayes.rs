@@ -74,7 +74,11 @@ impl CategoricalNb {
         // 统计每个类别的样本数量
         let mut class_count = vec![0usize; self.n_classes];
         // 条件频数 [feature][class][category]
-        let mut counts: Vec<Vec<Vec<usize>>> = self.categories_per_feature.iter().map(|&k| vec![vec![0usize; k]; self.n_classes]).collect();
+        let mut counts: Vec<Vec<Vec<usize>>> = self
+            .categories_per_feature
+            .iter()
+            .map(|&k| vec![vec![0usize; k]; self.n_classes])
+            .collect();
         for i in 0..n_samples {
             let class_id = y[i];
             class_count[class_id] += 1;
@@ -225,7 +229,10 @@ impl CategoricalNb {
     /// 检查并编码一条样本
     fn encode_sample(&self, x: &[f64]) -> Result<Vec<usize>> {
         utils::validate_dim_match(x.len(), "input n_features", self.categories_per_feature.len(), "n_features")?;
-        x.iter().enumerate().map(|(j, &value)| Self::encode_category(value, j, self.categories_per_feature[j])).collect()
+        x.iter()
+            .enumerate()
+            .map(|(j, &value)| Self::encode_category(value, j, self.categories_per_feature[j]))
+            .collect()
     }
 
     /// 计算一条样本在各类别下的对数联合概率，写入 `out`

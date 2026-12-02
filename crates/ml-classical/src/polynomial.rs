@@ -353,7 +353,12 @@ mod tests {
         assert_approx(prediction, 34.0);
 
         // 训练集 MSE
-        let mse = y.iter().zip(&predictions).map(|(actual, predicted)| (actual - predicted).powi(2)).sum::<f64>() / y.len() as f64;
+        let mse = y
+            .iter()
+            .zip(&predictions)
+            .map(|(actual, predicted)| (actual - predicted).powi(2))
+            .sum::<f64>()
+            / y.len() as f64;
         assert!(mse < 1e-12);
 
         Ok(())

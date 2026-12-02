@@ -1,8 +1,12 @@
 # CloudShell Rust formatting profile
 # Goal: wider lines and fewer unnecessary line breaks while keeping standard Rust style.
 
-# Maximum line width. 120–140 is a practical range for wide desktop displays.
+# Maximum line width.
 max_width = 140
+
+# Maximum width of method chains before breaking into multiple lines.
+# Applies to iterator adapters and other method-call chains.
+chain_width = 80
 
 # Allow calls, struct literals, arrays, chains and short control-flow expressions
 # to use the full line width instead of Rustfmt's conservative default ratios.

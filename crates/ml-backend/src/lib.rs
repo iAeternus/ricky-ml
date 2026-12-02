@@ -63,9 +63,15 @@ where
     let a = DMatrix::from_row_slice(design.rows(), design.cols(), design.as_slice());
     let b = DVector::from_column_slice(targets);
     let svd = a.svd(true, true);
-    let largest_singular_value = svd.singular_values.iter().copied().fold(<T as Scalar>::zero(), |a, b| if a > b { a } else { b });
+    let largest_singular_value = svd
+        .singular_values
+        .iter()
+        .copied()
+        .fold(<T as Scalar>::zero(), |a, b| if a > b { a } else { b });
     let cutoff = relative_tolerance * largest_singular_value;
-    let solution = svd.solve(&b, cutoff).map_err(|e| MlError::Backend(format!("SVD least-squares solve failed: {e}")))?;
+    let solution = svd
+        .solve(&b, cutoff)
+        .map_err(|e| MlError::Backend(format!("SVD least-squares solve failed: {e}")))?;
     let result: Vec<T> = solution.iter().copied().collect();
     utils::validate_slice_finite(&result)?;
     Ok(result)

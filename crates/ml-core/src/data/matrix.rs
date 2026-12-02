@@ -77,7 +77,9 @@ impl<T: Scalar> Matrix<T> {
     pub fn diagonal(diag: &[T]) -> Result<Self> {
         utils::validate_slice_finite(diag)?;
         let n = diag.len();
-        let len = n.checked_mul(n).ok_or_else(|| MlError::Shape("diagonal matrix size overflow".into()))?;
+        let len = n
+            .checked_mul(n)
+            .ok_or_else(|| MlError::Shape("diagonal matrix size overflow".into()))?;
         let mut data = vec![T::zero(); len];
         for (i, &value) in diag.iter().enumerate() {
             data[i * n + i] = value;
@@ -358,14 +360,19 @@ impl<T: RealFieldScalar> Matrix<T> {
         (0..self.rows)
             .map(|i| {
                 let start = i * self.cols;
-                self.data[start..start + self.cols].iter().copied().fold(T::zero(), |a, b| a + b)
+                self.data[start..start + self.cols]
+                    .iter()
+                    .copied()
+                    .fold(T::zero(), |a, b| a + b)
             })
             .collect()
     }
 
     /// 每列元素之和，长度为 `cols`
     pub fn col_sums(&self) -> Vec<T> {
-        (0..self.cols).map(|j| (0..self.rows).map(|i| self[(i, j)]).fold(T::zero(), |a, b| a + b)).collect()
+        (0..self.cols)
+            .map(|j| (0..self.rows).map(|i| self[(i, j)]).fold(T::zero(), |a, b| a + b))
+            .collect()
     }
 
     /// 所有元素的均值，空矩阵返回零
@@ -378,7 +385,11 @@ impl<T: RealFieldScalar> Matrix<T> {
 
     /// 绝对值最大值，空矩阵返回零
     pub fn max_abs(&self) -> T {
-        self.data.iter().copied().map(|x| x.abs()).fold(T::zero(), |a, b| if b > a { b } else { a })
+        self.data
+            .iter()
+            .copied()
+            .map(|x| x.abs())
+            .fold(T::zero(), |a, b| if b > a { b } else { a })
     }
 
     /// Frobenius 范数，采用 max-abs 缩放避免中间溢出

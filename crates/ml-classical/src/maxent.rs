@@ -18,7 +18,10 @@ impl FeatureFn {
             return Ok(0.0);
         }
         match self.input_feature {
-            Some(j) => x.get(j.0).copied().ok_or_else(|| MlError::Shape("feature function index out of range".into())),
+            Some(j) => x
+                .get(j.0)
+                .copied()
+                .ok_or_else(|| MlError::Shape("feature function index out of range".into())),
             None => Ok(1.0),
         }
     }
@@ -105,7 +108,9 @@ fn build_functions(n_classes: usize, n_features: usize) -> Vec<FeatureFn> {
 /// 返回概率向量中最大分量的下标，NaN 视为数值错误
 fn argmax(probs: &[f64]) -> Result<usize> {
     let mut best = 0;
-    let mut best_score = *probs.first().ok_or_else(|| MlError::Numerical("empty probability vector".into()))?;
+    let mut best_score = *probs
+        .first()
+        .ok_or_else(|| MlError::Numerical("empty probability vector".into()))?;
     for (i, &score) in probs.iter().enumerate().skip(1) {
         match score.partial_cmp(&best_score) {
             Some(std::cmp::Ordering::Greater) => {
@@ -362,7 +367,9 @@ mod tests {
     fn feature_functions_are_created_in_class_major_order() {
         let x = Matrix::from_rows(&[&[1.0, 2.0], &[3.0, 4.0]]).unwrap();
         let mut model = MaxEnt::default();
-        model.fit(&x, &[0, 1], 3, MaxEntConfig { epochs: 1, learning_rate: 0.1, l2: 0.0, tolerance: 0.0 }).unwrap();
+        model
+            .fit(&x, &[0, 1], 3, MaxEntConfig { epochs: 1, learning_rate: 0.1, l2: 0.0, tolerance: 0.0 })
+            .unwrap();
 
         let functions = model.feature_functions();
         assert_eq!(functions.len(), 3 * (2 + 1));
@@ -389,7 +396,9 @@ mod tests {
         let y = vec![0, 1];
         let mut model = MaxEnt::default();
 
-        model.fit(&x, &y, 3, MaxEntConfig { epochs: 1, learning_rate: 0.1, l2: 0.0, tolerance: 0.0 }).unwrap();
+        model
+            .fit(&x, &y, 3, MaxEntConfig { epochs: 1, learning_rate: 0.1, l2: 0.0, tolerance: 0.0 })
+            .unwrap();
 
         let expected =
             [[1.0 / 30.0, -1.0 / 60.0, 1.0 / 60.0], [-1.0 / 60.0, 1.0 / 30.0, 1.0 / 60.0], [-1.0 / 60.0, -1.0 / 60.0, -1.0 / 30.0]];
@@ -428,7 +437,9 @@ mod tests {
     fn predict_proba_rejects_a_different_feature_dimension() {
         let train_x = Matrix::from_rows(&[&[-1.0, 0.0], &[1.0, 0.0]]).unwrap();
         let mut model = MaxEnt::default();
-        model.fit(&train_x, &[0, 1], 2, MaxEntConfig { epochs: 2, ..MaxEntConfig::default() }).unwrap();
+        model
+            .fit(&train_x, &[0, 1], 2, MaxEntConfig { epochs: 2, ..MaxEntConfig::default() })
+            .unwrap();
 
         let wrong_width = Matrix::from_rows(&[&[1.0, 2.0, 3.0]]).unwrap();
         assert!(matches!(model.predict_proba(&wrong_width), Err(MlError::Shape(_))));
@@ -438,7 +449,9 @@ mod tests {
     fn multiclass_maxent_learns_simple_clusters_and_normalizes_probabilities() {
         let (x, y) = tiny_three_class_data();
         let mut model = MaxEnt::default();
-        let report = model.fit(&x, &y, 3, MaxEntConfig { epochs: 1500, learning_rate: 0.15, l2: 1e-4, tolerance: 1e-10 }).unwrap();
+        let report = model
+            .fit(&x, &y, 3, MaxEntConfig { epochs: 1500, learning_rate: 0.15, l2: 1e-4, tolerance: 1e-10 })
+            .unwrap();
 
         assert_eq!(model.predict(&x).unwrap(), y);
         assert!(!model.feature_functions().is_empty());
@@ -472,7 +485,9 @@ mod tests {
     fn failed_refit_preserves_previous_model() {
         let (x, y) = tiny_three_class_data();
         let mut model = MaxEnt::default();
-        model.fit(&x, &y, 3, MaxEntConfig { epochs: 5, ..MaxEntConfig::default() }).unwrap();
+        model
+            .fit(&x, &y, 3, MaxEntConfig { epochs: 5, ..MaxEntConfig::default() })
+            .unwrap();
 
         let before = model.predict_proba(&x).unwrap();
         let weights_before = model.weights().unwrap().to_vec();
@@ -500,7 +515,9 @@ mod tests {
     fn predict_rejects_non_finite_input() {
         let (x, y) = tiny_three_class_data();
         let mut model = MaxEnt::default();
-        model.fit(&x, &y, 3, MaxEntConfig { epochs: 10, ..MaxEntConfig::default() }).unwrap();
+        model
+            .fit(&x, &y, 3, MaxEntConfig { epochs: 10, ..MaxEntConfig::default() })
+            .unwrap();
         assert!(matches!(model.predict_proba_one(&[f64::NAN, 0.0]), Err(MlError::Numerical(_))));
     }
 }

@@ -28,7 +28,10 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<f64>), Box<d
             continue;
         }
 
-        let values: Vec<f64> = line.split(',').map(|value| value.trim().parse::<f64>()).collect::<std::result::Result<_, _>>()?;
+        let values: Vec<f64> = line
+            .split(',')
+            .map(|value| value.trim().parse::<f64>())
+            .collect::<std::result::Result<_, _>>()?;
 
         if values.len() != 2 {
             return Err(format!("invalid CSV row at line {}: expected 2 columns, got {}", line_index + 1, values.len(),).into());
@@ -73,7 +76,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let predictions = model.predict(&x)?;
 
     // 6. 计算训练集均方误差
-    let mse = y.iter().zip(&predictions).map(|(actual, predicted)| (actual - predicted).powi(2)).sum::<f64>() / y.len() as f64;
+    let mse = y
+        .iter()
+        .zip(&predictions)
+        .map(|(actual, predicted)| (actual - predicted).powi(2))
+        .sum::<f64>()
+        / y.len() as f64;
     println!("Training MSE: {:.12}", mse);
 
     // 7. 输出预测结果

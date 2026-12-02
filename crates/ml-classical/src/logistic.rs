@@ -145,7 +145,12 @@ impl LogisticRegression {
 
     fn predict_proba_one_unchecked(&self, x: &[f64]) -> Result<f64> {
         // 计算线性输出
-        let z = x.iter().zip(&self.weights).map(|(&feature, &weight)| feature * weight).sum::<f64>() + self.bias;
+        let z = x
+            .iter()
+            .zip(&self.weights)
+            .map(|(&feature, &weight)| feature * weight)
+            .sum::<f64>()
+            + self.bias;
         utils::validate_finite(z, "logistic prediction")?;
 
         // 转换为正类别概率
@@ -193,7 +198,11 @@ impl LogisticRegression {
             return Err(MlError::InvalidInput("threshold must be in [0,1]".into()));
         }
 
-        Ok(self.predict_proba(x)?.into_iter().map(|p| usize::from(p >= threshold)).collect())
+        Ok(self
+            .predict_proba(x)?
+            .into_iter()
+            .map(|p| usize::from(p >= threshold))
+            .collect())
     }
 
     /// 权重系数，未拟合时返回 `None`

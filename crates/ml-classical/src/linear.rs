@@ -57,7 +57,9 @@ impl LinearRegression {
         config.validate()?;
 
         let (n, p) = x.shape();
-        let cols = p.checked_add(1).ok_or_else(|| MlError::Shape("design matrix size overflow".into()))?;
+        let cols = p
+            .checked_add(1)
+            .ok_or_else(|| MlError::Shape("design matrix size overflow".into()))?;
 
         // 构造增广设计矩阵，第一列为截距项
         let design = Matrix::from_fn(n, cols, |i, j| if j == 0 { 1.0 } else { x[(i, j - 1)] })?;
@@ -137,7 +139,9 @@ impl Predictor<f64> for LinearRegression {
         let p = self.params.as_ref().ok_or(MlError::NotFitted)?;
         utils::validate_dim_match(x.cols(), "input_features", p.coef.len(), "num_features")?;
         utils::validate_slice_finite(x.as_slice())?;
-        (0..x.rows()).map(|i| Self::predict_row_unchecked(p, x.row_unchecked(i))).collect()
+        (0..x.rows())
+            .map(|i| Self::predict_row_unchecked(p, x.row_unchecked(i)))
+            .collect()
     }
 
     fn is_fitted(&self) -> bool {
@@ -264,6 +268,10 @@ mod tests {
         let backend = CpuBackend;
         let x = Matrix::<f64>::zeros(2, 1);
         let mut model = LinearRegression::default();
-        assert!(model.fit_with_config(&x, &[0.0, 1.0], LinearConfig { l2: -1.0 }, &backend).is_err());
+        assert!(
+            model
+                .fit_with_config(&x, &[0.0, 1.0], LinearConfig { l2: -1.0 }, &backend)
+                .is_err()
+        );
     }
 }

@@ -26,7 +26,10 @@ fn load_dataset(path: impl AsRef<Path>) -> Result<(Matrix<f64>, Vec<f64>), Box<d
             continue;
         }
 
-        let values: Vec<f64> = line.split(',').map(|value| value.trim().parse::<f64>()).collect::<std::result::Result<_, _>>()?;
+        let values: Vec<f64> = line
+            .split(',')
+            .map(|value| value.trim().parse::<f64>())
+            .collect::<std::result::Result<_, _>>()?;
 
         if values.len() != 3 {
             return Err(format!("invalid CSV row at line {}: expected 3 columns, got {}", line_index + 1, values.len(),).into());
